@@ -1,0 +1,52 @@
+sampleFile: "design.csv"
+outputDir: "../output/"
+
+## params for finding raw peaks
+
+rawPeaksParams:
+    gaussianSD: 10
+    height: 0.0
+    prominence: 0.0
+    chunkSize: 100000 
+
+
+## params for low height removing
+
+lowHeightFilteringParams:
+    bins: 100
+    
+## params for finding all peaks
+
+allPeaksParams:
+    maxDist: 300
+    
+## params for finding best pairs
+
+bestPeaksParams:
+    maxDist: 300
+
+## params for getting the coverage for best peaks 
+
+bestPeaksWithCovParams:
+    dist: 50
+    gaussianSD: 10
+
+## params for filtering based on rpkm value
+
+rpkmFilteredParams:
+    rpkmValue: 1
+
+## params for merging replicates
+mergedReplicatesParams:
+    startDist: 50 
+    endDist: 50
+    
+## 
+
+tssOverlapParams:
+    ## ensemble release ID
+    ensembleBuildID: 67
+    ## organism name
+    species: "mouse"
+    ## path to tss positions file, if already there
+    tssPosFile: "transcripts_pos_mouse_67.tsv"

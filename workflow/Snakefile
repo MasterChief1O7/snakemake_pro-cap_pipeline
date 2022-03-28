@@ -1,0 +1,330 @@
+import numpy as np
+import pandas as pd
+import AnalysisFunctions as af
+import bbi
+import os.path
+import Pro_CapPeaksCall as pcp
+import bioframe as bf
+import pyensembl as pe
+
+configfile: "config/config.yaml"
+
+sampleDF = pd.read_csv(config["sampleFile"])
+if not (['group','replicate','fwd','rev'] == list(sampleDF.columns)):
+    print(f"columns names should be {['group', 'replicate', 'fwd', 'rev']}")
+    exit(0)
+sample = sampleDF["group"].values + ".R" + sampleDF["replicate"].values.astype(str)
+sampleDF = sampleDF.set_index(sample)
+replicatesDict = sampleDF.groupby("group")["replicate"].apply(list).to_dict()
+
+def _get_fwd_file(wildcards):
+    return(sampleDF.loc[wildcards.sample,"fwd"])
+def _get_rev_file(wildcards):
+    return(sampleDF.loc[wildcards.sample,"rev"])
+
+
+if config["outputDir"][-1] == '/':
+    resultsDir = config["outputDir"]+"results"
+    logsDir = config["outputDir"]+"logs"
+else:
+    resultsDir = config["outputDir"]+"/results"
+    logsDir = config["outputDir"]+"/logs"
+
+
+rule all:
+    input:
+        expand(f"{resultsDir}/grouped/"+"{sample}.merged.rpkmFilteredPairs.tssOp", 
+               sample=sampleDF["group"].values),
+        expand(f"{resultsDir}/grouped/"+"{sample}.merged.rpkmFilteredPairs.tssNonOp", 
+               sample=sampleDF["group"].values),
+        expand(f"{resultsDir}/samples/"+"{sample}.rpkmFilteredPairs.tssOp", 
+               sample=sample),
+        expand(f"{resultsDir}/samples/"+"{sample}.rpkmFilteredPairs.tssNonOp", 
+               sample=sample)
+#         expand(config["outputDir"]+"results/samples/"+"{sample}.merged.bestPairs",sample=sampleDF["group"].values)
+#         expand("{sample}.bestPairs",sample=sample)
+        
+## later to DO: add kwargs in functions call since params are in dict
+rule find_rawPeaks:
+    input:
+        fwd=_get_fwd_file,
+        rev=_get_rev_file
+    output:
+        fwd=f"{resultsDir}/samples/"+"{sample}.fwd.rawPeaks",
+        rev=f"{resultsDir}/samples/"+"{sample}.rev.rawPeaks"
+    params:
+        height=config["rawPeaksParams"]["height"],
+        gaussSD=config["rawPeaksParams"]["gaussianSD"],
+        prominence=config["rawPeaksParams"]["prominence"],
+        chunk=config["rawPeaksParams"]["chunkSize"]
+    log:
+        f"{logsDir}"+"/raw_peaks/{sample}.log"
+#     message:
+#         """ Finding raw peaks for {sample}, input files are:
+#                 {input.fwd},
+#                 {input.rev}
+#             Parameters are:
+#                  height     : {params.height}, 
+#                  prominence : {params.prominence},
+#                  gaussianSD : {params.gaussSD}, 
+#                  chunkSize  : {params.chunk}
+#         """
+    run:
+        fwdRawPeaks=pcp.PeaksForAllChrom(bbi.open(input.fwd), 
+                                         height=params.height, 
+                                         prominence=params.prominence,
+                                         gaussianSD=params.gaussSD, 
+                                         chunkSize=params.chunk)
+        revRawPeaks=pcp.PeaksForAllChrom(bbi.open(input.rev), 
+                                         height=params.height, 
+                                         prominence=params.prominence,
+                                         gaussianSD=params.gaussSD, 
+                                         chunkSize=params.chunk)
+        fwdRawPeaks.to_csv(output.fwd, sep="\t", index=None)
+        revRawPeaks.to_csv(output.rev, sep="\t", index=None)
+        
+rule get_lowHeightFilteredPeaks:
+    input: 
+        fwd=f"{resultsDir}/samples/"+"{sample}.fwd.rawPeaks",
+        rev=f"{resultsDir}/samples/"+"{sample}.rev.rawPeaks"
+    output:
+        fwd=f"{resultsDir}/samples/"+"{sample}.fwd.lowHeightFilteredPeaks",
+        rev=f"{resultsDir}/samples/"+"{sample}.rev.lowHeightFilteredPeaks"
+    params:
+        bins=config["lowHeightFilteringParams"]["bins"]
+    log:
+        f"{logsDir}"+"/low_height_peaks_filtering/{sample}.log"
+#     message:
+#         """ Removing raw peaks with low heights for {sample}, input files are:
+#                 {input.fwd},
+#                 {input.rev}
+#             Parameters are:
+#                 bins : {params.bins}
+#         """
+    run:
+        fwdPeaks=pcp.RemoveLowHeightPeaks(pd.read_csv(input.fwd, 
+                                                      sep="\t"), 
+                                          bins=params.bins
+                                         )
+        revPeaks=pcp.RemoveLowHeightPeaks(pd.read_csv(input.rev, 
+                                                      sep="\t"), 
+                                          bins=params.bins
+                                         )
+        fwdPeaks.to_csv(output.fwd, 
+                        sep="\t", 
+                        index=None
+                       )
+        revPeaks.to_csv(output.rev, 
+                        sep="\t", 
+                        index=None
+                       )
+
+
+rule find_allPairs:
+    input: 
+        fwd=f"{resultsDir}/samples/"+"{sample}.fwd.lowHeightFilteredPeaks",
+        rev=f"{resultsDir}/samples/"+"{sample}.rev.lowHeightFilteredPeaks"
+    output:
+        temp(f"{resultsDir}/samples/"+"{sample}.allPairs")
+    params:
+        maxDist=config["allPeaksParams"]["maxDist"]
+    log:
+        f"{logsDir}"+"/all_pairs/{sample}.log"
+#     message:
+#         """ Finding all pairs of fwd and rev starnd peaks for {sample}, input 
+#             files are:
+#                 {input.fwd},
+#                 {input.rev}
+#             Parameters are:
+#                 maxDist : {params.maxDist}
+        
+#         """
+    run:
+        allPairs = pcp.ClosestPeakUsingBioframe(pd.read_csv(input.fwd, sep="\t"), 
+                                                pd.read_csv(input.rev, sep="\t"), 
+                                                maxDist=params.maxDist
+                                               )
+        allPairs.to_csv(output[0], 
+                        sep="\t", 
+                        index=None
+                       )
+
+rule find_bestPairs:
+    input:
+        f"{resultsDir}/samples/"+"{sample}.allPairs"
+    output:
+        f"{resultsDir}/samples/"+"{sample}.bestPairs"
+    params:
+        maxDist=config["bestPeaksParams"]["maxDist"]
+    log:
+        f"{logsDir}"+"/best_pairs/{sample}.log"
+#     message:
+#         """ Finding best pairs of peaks from fwd and rev strand peaks for 
+#             {sample}, input files is:
+#                 {input}
+#             Parameters are:
+#                 maxDist : {params.maxDist}
+#         """
+    run:
+        inpFile = pd.read_csv(input[0], 
+                              sep="\t"
+                             ).query(f"dist >= 0 & dist <= {params.maxDist}"
+                                    )
+        allFwdBestRev = inpFile.loc[inpFile.groupby(by=["chr_1","pos_1"]).peak_heights_2.idxmax(),:]
+        allRevBestFwd = inpFile.loc[inpFile.groupby(by=["chr_2","pos_2"]).peak_heights_1.idxmax(),:]
+        bestPairs = allFwdBestRev.merge(allRevBestFwd, how="inner")
+        bestPairs.to_csv(output[0], 
+                         sep="\t", 
+                         index=None
+                        )
+        
+
+rule get_coverage:
+    input:
+        fwd=_get_fwd_file,
+        rev=_get_rev_file,
+        bestpairsFile=f"{resultsDir}/samples/"+"{sample}.bestPairs"
+    output:
+        temp(f"{resultsDir}/samples/"+"{sample}.bestPairsWithCov")
+    params:
+        dist=config["bestPeaksWithCovParams"]["dist"],
+        gaussianSD=config["bestPeaksWithCovParams"]["gaussianSD"]
+    log:
+        f"{logsDir}"+"/get_coverage/{sample}.log"
+#     message:
+#         """ Extracting coverage from the bigWig files for {sample}, 
+#             input files are:
+#                 {input.fwd},
+#                 {input.rev},
+#                 {input.bestpairsFile}
+#             Parameters are:
+#                 dist       : {params.dist}
+#                 gaussianSD : {params.gaussianSD}
+#         """
+    run:
+        bestPairs=pd.read_csv(input.bestpairsFile, sep="\t")
+        covBestPairsSum=pcp.FetchRegionCoverageAll(bbi.open(input.fwd), 
+                                                   bbi.open(input.rev), 
+                                                   bestPairs,
+                                                   dist=params.dist+params.gaussianSD, 
+                                                   operation=np.sum,
+                                                   gaussianSD=params.gaussianSD
+                                                  )
+        bestPairs=bestPairs.assign(fwd_cov=covBestPairsSum["fwd"], 
+                                   rev_cov=covBestPairsSum["rev"])
+        bestPairs=bestPairs.rename({"chr_1":"chrom", 
+                                    "pos_2":"start", 
+                                    "pos_1":"end",
+                                    "peak_heights_1":"fwd_height",
+                                    "peak_heights_2":"rev_height"}, 
+                                   axis=1).drop(["prominences_1", 
+                                                 "prominences_2", 
+                                                 "chr_2"], 
+                                                axis=1
+                                               )
+        bestPairs=bestPairs[["chrom","start","end","rev_cov","fwd_cov","dist"]]
+        bestPairs.to_csv(output[0], 
+                         sep="\t", 
+                         index=None
+                        )
+        
+
+rule filter_based_on_rpkm:
+    input:
+        f"{resultsDir}/samples/"+"{sample}.bestPairsWithCov"
+    output:
+        f"{resultsDir}/samples/"+"{sample}.rpkmFilteredPairs"
+    params:
+        rpkmValue=config["rpkmFilteredParams"]["rpkmValue"]
+    log:
+        f"{logsDir}"+"/filter_based_on_rpkm/{sample}.log"
+    run:
+        bestPairs=pd.read_csv(input[0], sep="\t")
+        bestPairs=bestPairs.query(f"fwd_cov >= {params.rpkmValue} & rev_cov >= {params.rpkmValue}",engine="python")
+        bestPairs[["chrom","start","end","rev_cov","fwd_cov","dist"]].to_csv(output[0], sep="\t", index=None)
+
+def _get_replicates_for_merging(wildcards):
+    ls=[]
+    for i in replicatesDict[wildcards.sample]:
+        ls.append(f"{resultsDir}/samples/"+wildcards.sample+f".R{i}.rpkmFilteredPairs")
+    return(ls)
+
+rule merging_replicates:
+    input:
+        files=_get_replicates_for_merging
+    output:
+        f"{resultsDir}/grouped/"+"{sample}.merged.rpkmFilteredPairs"
+#         "{sample}.merged.bestPairs"
+    params:
+        startDist=config["mergedReplicatesParams"]["startDist"], 
+        endDist=config["mergedReplicatesParams"]["endDist"]
+    log:
+        f"{logsDir}"+"/merging_replicates/{sample}.log"        
+#     message:
+#         """ Merging replicates for {sample}, input files is/are:
+#                 {input.files}
+#             Parameters are:
+#                 startDist : {params.startDist} 
+#                 endDist   : {params.endDist}
+#         """
+    run:
+        mergedDF=pcp.MergeReplicates(input.files, 
+                           startDist=params.startDist,
+                           endDist=params.endDist)
+        mergedDF.to_csv(output[0], sep="\t", index=None)
+        
+rule overlap_with_transcript:
+    input:
+        f"{resultsDir}/"+"{sample}.rpkmFilteredPairs"        
+    output:
+        tssOp=f"{resultsDir}/"+"{sample}.rpkmFilteredPairs.tssOp",
+        tssNonOp=f"{resultsDir}/"+"{sample}.rpkmFilteredPairs.tssNonOp"
+    params:
+        ensembleBuildID=config["tssOverlapParams"]["ensembleBuildID"],
+        species=config["tssOverlapParams"]["species"],
+        tssPosFile=config["tssOverlapParams"]["tssPosFile"]
+    log:
+        f"{logsDir}"+"/overlap_with_transcript/{sample}.log"        
+#     message:
+#         """ Overlapping pairs position for {sample} with TSS, input file(s) is/are:
+#                 {input[0]}
+#             Parameters are:
+#                 ensembleBuildID : {params.ensembleBuildID} 
+#                 species         : {params.species}
+#         """
+    run:
+        if len(params.tssPosFile) > 0 and os.path.exists(params.tssPosFile):
+            tssPos=pd.read_csv(params.tssPosFile, sep='\t')
+            promoterRegions=pcp.TSSFromTranscripts(tssPos).drop_duplicates()
+        else:
+            releasePointer=pe.EnsemblRelease(params.ensembleBuildID, species=params.species)
+            tssPos=pcp.GetTranscriptsFromEnsembl(releasePointer)
+            tssPos.to_csv(f"transcripts_pos_{params.species}_{params.ensembleBuildID}.tsv", 
+                          sep="\t", 
+                          index=None
+                         )
+            promoterRegions=pcp.TSSFromTranscripts(tssPos).drop_duplicates()
+        pairs=pd.read_csv(input[0], sep="\t")
+        olp=bf.overlap(pairs, 
+                       promoterRegions, 
+                       how="inner",
+                       suffixes=("_1","_2")
+                      )
+        nOlp=bf.overlap(pairs, 
+                        promoterRegions, 
+                        how="left", 
+                        suffixes=("_1","_2")
+                       )
+        nOlp=nOlp[nOlp.chrom_2.isnull()].dropna(axis=1)
+        olp[["chrom_1","start_1","end_1"]].rename({"chrom_1":"chrom", 
+                                                   "start_1":"start", 
+                                                   "end_1":"end"}, 
+                                                  axis=1).drop_duplicates().to_csv(output.tssOp, 
+                                                                 sep="\t", 
+                                                                 index=None)
+        nOlp[["chrom_1","start_1","end_1"]].rename({"chrom_1":"chrom", 
+                                                   "start_1":"start", 
+                                                   "end_1":"end"}, 
+                                                  axis=1).drop_duplicates().to_csv(output.tssNonOp, 
+                                                                 sep="\t", 
+                                                                 index=None)

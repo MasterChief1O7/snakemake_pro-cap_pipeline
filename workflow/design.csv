@@ -1,0 +1,5 @@
+group,replicate,fwd,rev
+WT,1,data/WT.R1.fwd.bw,data/WT.R1.rev.bw
+WT,2,data/WT.R2.fwd.bw,data/WT.R2.rev.bw
+KO,1,data/KO.R1.fwd.bw,data/KO.R1.rev.bw
+KO,2,data/KO.R2.fwd.bw,data/KO.R2.rev.bw
