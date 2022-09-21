@@ -1,5 +1,38 @@
-sampleFile: "design.csv"
-outputDir: "../output/"
+## config file for pro-cap peaks calling pipeline
+
+
+bigWigs:
+    WT-R1:
+        fwd: data/WT.R1.fwd.bw
+        rev: data/WT.R1.rev.bw
+    WT-R2:
+        fwd: data/WT.R2.fwd.bw
+        rev: data/WT.R2.rev.bw
+    KO-R1:
+        fwd: data/KO.R1.fwd.bw
+        rev: data/KO.R1.rev.bw
+    KO-R2:
+        fwd: data/KO.R2.fwd.bw
+        rev: data/KO.R2.rev.bw
+
+groups:
+    WT:
+        - WT-R1
+        - WT-R2
+    KO:
+        - KO-R1
+        - KO-R2
+    WTKO:
+        - WT-R1
+        - WT-R2
+        - KO-R1
+        - KO-R2
+
+outputDir: 
+    samples: 'results/samples'
+    groups: 'results/groups'
+    figures: 'results/figures'
+    logs: 'results/logs'
 
 ## params for finding raw peaks
 
@@ -33,20 +66,30 @@ bestPeaksWithCovParams:
 
 ## params for filtering based on rpkm value
 
-rpkmFilteredParams:
-    rpkmValue: 1
+## filter based on total coverage inside 100bp interval around the fwd and rev peak location
+covFilteredParams:
+## current value is 0.5 so that it make sure that in the whole TIR there is at lease >= 1 read
+## i.e. >= 0.5 on rev and >= 0.5 on fwd
+    covThres: 0.5
 
 ## params for merging replicates
 mergedReplicatesParams:
-    startDist: 50 
-    endDist: 50
+    startDist: 100 
+    endDist: 100
     
 ## 
-
-tssOverlapParams:
+genesOverlapParams:
     ## ensemble release ID
     ensembleBuildID: 67
     ## organism name
     species: "mouse"
     ## path to tss positions file, if already there
-    tssPosFile: "transcripts_pos_mouse_67.tsv"
+    genesPosFile: "genes_pos_mouse_67.tsv"
+
+    ## length of the gene TSS region
+    ### intervalLen = 1500 because initially i was thinking of 2kb but 
+    ### since pairs ideal length is 300bp so I reduced it to 1500 to 
+    ### take that effect into account too
+    tssRegionWidth: 1500
+    ## distance from TSS after which gene body start
+    genebodyStartAt: 1000 

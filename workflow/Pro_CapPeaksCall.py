@@ -165,7 +165,7 @@ def PlotHeightsHist(peaksDF,
                    ):
     """
         Return dataframe with low height peaks removed based on histogram 
-        values. Rational for that is in cas eof pro-cap most of the heights 
+        values. Rational for that is in case of pro-cap most of the heights 
         have same very low value which doesn't corresponds to any true peak, 
         therefore peaks with height below that can be ignored.
         
@@ -193,12 +193,15 @@ def PlotHeightsHist(peaksDF,
     peaksHistVals = np.histogram(np.log10(peaksDF[heightsCol]),
                                  bins=bins
                                 ) # using log10 scale for better resolution of heights
+    allPeaks = len(peaksDF)
     histMaxHeight = peaksHistVals[0].max()
     histMaxHeightIndx = np.where(peaksHistVals[0]==histMaxHeight)[0]
     maxHeightBin = peaksHistVals[1][histMaxHeightIndx+1][-1] ## [-1] because sometimes there are two or more bins with highest value causing function to break (kinda bug fix!)
 #     print(peaksHistVals[0][histMaxHeightIndx])
 #     print(10**maxHeightBin)
     filteredPeaksDF = peaksDF.query(f"{heightsCol} > {10**maxHeightBin}") # because we used log10 previously
+    acceptedPeaks = len(filteredPeaksDF)
+    rejectedPeaks = allPeaks - acceptedPeaks
     if ax is None:
         ax = plt.gca()
     ax.hist(np.log10(peaksDF[heightsCol]), 
@@ -209,10 +212,16 @@ def PlotHeightsHist(peaksDF,
               ymax=histMaxHeight, 
               color="black", 
               ls="--",
-              label=f"{10**maxHeightBin:.6f}"
+              label=f"height thres.: {10**maxHeightBin:.6f}"
               )
+    ax.text(1.0, 0.0, 
+            f"total: {allPeaks},\n accepted: {acceptedPeaks},\n rejected: {rejectedPeaks}",
+            ha='right', va='bottom',
+            transform=ax.transAxes
+            )
     ax.set_xlabel("log10(peaks heights)")
     ax.set_ylabel("Frequency")
+    ax.legend(loc="upper right")
 #     print(f"removing peaks with height below {10**maxHeightBin}")
     return(ax)
 
@@ -997,6 +1006,78 @@ def PlotPeaksProminence2DHist(overlappingPeaksDF,
              )
     return(ax)
 
+def PlotHist2dWith1DHists(
+    x,
+    y,
+    bins=100,
+    vmin=0,
+    vmax=100,
+    xlabel="",
+    ylabel="",
+    takelog10=True
+):
+    """
+        Plot 2D histogram with 1D histograms for x and y axis
+        
+        PARAMETERS
+        ----------
+        x: 1D numpy array
+        y: 1D numpy array
+        bins: int, default 100
+            number of bins for the hostogram
+        vmin: float/int, default 0
+            minimum value for the 2d histogram
+        vmax: float/int, default 100
+            maximum value for the 2d histogram
+        xlabel: str, default ""
+        ylabel: str, default ""
+        takeLog10: bool, default True
+            take log on x and y
+        
+        OUTPUT
+        ------
+        matplotlib axis object
+    """
+    left, width = 0.1, 0.65
+    bottom, height = 0.1, 0.65
+    spacing = 0.02
+
+
+    rect_scatter = [left, bottom, width, height]
+    rect_histx = [left, bottom + height + spacing, width, 0.2]
+    rect_histy = [left + width + spacing, bottom, 0.2, height]
+
+    fig = plt.figure(figsize=(8, 8))
+    ax = fig.add_axes(rect_scatter)
+    ax_histx = fig.add_axes(rect_histx, sharex=ax)
+    ax_histy = fig.add_axes(rect_histy, sharey=ax)
+
+    xMedian = np.nanmedian(x)
+    yMedian = np.nanmedian(y)
+    if takelog10:
+        x = np.nan_to_num(np.log10(x),posinf=np.nan,neginf=np.nan)
+        y = np.nan_to_num(np.log10(y),posinf=np.nan,neginf=np.nan)
+
+    ax.hist2d(x,y,bins=bins,vmin=vmin,vmax=vmax)
+    ax.axvline(np.median(x),ls='--',c='k')
+    ax.axhline(np.median(y),ls='--',c='k')
+    ax.set_aspect(1)
+    ax.set(xlabel=xlabel,
+           ylabel=ylabel,
+          )
+
+    ax_histx.hist(x,bins=bins)
+    ax_histx.axvline(np.median(x),ls='--',c='k',label=f"median: {xMedian:.0f}")
+    ax_histx.legend()
+    
+    ax_histy.hist(y,bins=bins, orientation='horizontal')
+    ax_histy.axhline(np.median(y),ls='--',c='k',label=f"median: {yMedian:.0f}")
+    ax_histy.legend()
+    ax_histx.tick_params(axis="x", labelbottom=False)
+    ax_histy.tick_params(axis="y", labelleft=False)
+    
+    return ax
+
 def PlotAllPossibleHistogramsForOverlappingPeaks(overlappingPeaksDF, 
                                                  bins=100, 
                                                  ax=None, 
@@ -1120,24 +1201,26 @@ def GetGenesFromEnsembl(ensemblReleasePointer):
             genses dataframe
     """
     genes_ = ensemblReleasePointer.genes()
-    possibleChroms = ["1","2","3","4","5","6","7","8","9","10","11","12",
-                      "13","14","15","16","17","18","19","X","Y"]
-    genesInfo = {"chrom":[], 
+    genesInfo = {"gene_id":[],
+                 "gene_name":[], 
+                 "biotype":[],
+                 "chrom":[],
                  "start":[], 
                  "end":[], 
-                 "gene_name":[], 
-                 "strand":[]
+                 "strand":[],
+                 "genome":[]
                 }
     for i in genes_:
-        if i.contig in possibleChroms:
-            genesInfo["chrom"].append(f"chr{i.contig}")
-            genesInfo["start"].append(i.start)
-            genesInfo["end"].append(i.end)
-            genesInfo["gene_name"].append(i.gene_name)
-            genesInfo["strand"].append(i.strand)
-            
-    genesDF = pd.DataFrame(genesInfo).sort_values(by=["chrom","start"]).reset_index(drop=True)
-    return(genesDF)
+        genesInfo["gene_id"].append(i.gene_id)
+        genesInfo["gene_name"].append(i.gene_name)
+        genesInfo["biotype"].append(i.biotype)
+        genesInfo["chrom"].append(f"chr{i.contig}")
+        genesInfo["start"].append(i.start)
+        genesInfo["end"].append(i.end)
+        genesInfo["strand"].append(i.strand)
+        genesInfo["genome"].append(i.genome)
+    genesDF = pd.DataFrame(genesInfo).drop_duplicates().sort_values(by=["chrom","start","end"]).reset_index(drop=True)
+    return genesDF
 
 def GetTranscriptsFromEnsembl(ensemblReleasePointer):
     """
@@ -1156,69 +1239,81 @@ def GetTranscriptsFromEnsembl(ensemblReleasePointer):
     
     """
     genes_ = ensemblReleasePointer.transcripts()
-    possibleChroms = ["1","2","3","4","5","6","7","8","9","10","11","12",
-                      "13","14","15","16","17","18","19","X","Y"]
-    genesInfo = {"chrom":[], 
+    genesInfo = {"gene_id":[],
+                 "gene_name":[], 
+                 "biotype":[],
+                 "chrom":[],
                  "start":[], 
                  "end":[], 
-                 "transcript_name":[], 
-                 "strand":[]
+                 "strand":[],
+                 "genome":[]
                 }
     for i in genes_:
-        if i.contig in possibleChroms:
-            genesInfo["chrom"].append(f"chr{i.contig}")
-            genesInfo["start"].append(i.start)
-            genesInfo["end"].append(i.end)
-            genesInfo["transcript_name"].append(i.gene_name)
-            genesInfo["strand"].append(i.strand)
-    genesDF = pd.DataFrame(genesInfo).sort_values(by=["chrom","start"]).reset_index(drop=True)
-    return(genesDF)
+        genesInfo["gene_id"].append(i.gene_id)
+        genesInfo["gene_name"].append(i.gene_name)
+        genesInfo["biotype"].append(i.biotype)
+        genesInfo["chrom"].append(f"chr{i.contig}")
+        genesInfo["start"].append(i.start)
+        genesInfo["end"].append(i.end)
+        genesInfo["strand"].append(i.strand)
+        genesInfo["genome"].append(i.genome)
+    genesDF = pd.DataFrame(genesInfo).drop_duplicates().sort_values(by=["chrom","start","end"]).reset_index(drop=True)
+    return genesDF
 
 ################# Ensembl Data Acquisition #################
 
-def TSSFromTranscripts(transcriptsDF, 
-                       extend=100
-                      ):
+def GetTSS(df, intervalLen=100):
     """
-        To convert file with transcripts positions to TSS dataframe
+        Get TSS from a dataframe with strand column
         
         PARAMETERS
         ----------
-        transcriptsDF : pandas dataframe
-            dataframe with transcripts, it should have these columns
-            [chrom, start, end, strand], if strand is not there then "start" 
-            column will be considered as the TSS sites
-        extend: int, default 100
-            extend TSS 
+        df: pandas dataframe
+            dataframe with bedlike format
+        intervalLen: int, default 100
+            length of the intervals to return
+        
         OUTPUT
         ------
         pandas dataframe
     """
-    transcriptsPos = transcriptsDF
-    promoterRegions = {"chrom":[], 
-                       "start":[], 
-                       "end": []
-                      }
-    if "strand" not in list(transcriptsPos.columns):
-        promoterRegions["chrom"] = transcriptsPos["chrom"]
-        promoterRegions["start"] = transcriptsPos["start"]-extend
-        promoterRegions["end"] = transcriptsPos["start"]+extend
-    else:
-        for i,j,k,c in zip(transcriptsPos.start, 
-                           transcriptsPos.end, 
-                           transcriptsPos.strand, 
-                           transcriptsPos.chrom
-                          ):
-            pos = 0
-            ext = 0
-            if k == "+":
-                pos = i
-            elif k == "-":
-                pos = j
-            else:
-                print(f"strand is not + or - it is {k}")
-            promoterRegions["chrom"].append(c)
-            promoterRegions["start"].append(pos-extend)
-            promoterRegions["end"].append(pos+extend)
-    promoterRegions = pd.DataFrame(promoterRegions)
-    return(promoterRegions)
+    pos = []
+    for i in np.array(df[["chrom","start","end","strand"]]):
+        if i[3] == '-':
+            pos.append(i[2])
+        elif i[3] == '+':
+            pos.append(i[1])
+        else:
+            pos.append(-1)
+    pos = np.array(pos)
+    tssDF = df.copy()
+    tssDF["start"] = pos - intervalLen//2
+    tssDF["end"] = pos + intervalLen//2
+    return tssDF.drop_duplicates(subset=["chrom","start","end"]).sort_values(by=["chrom","start","end"]).reset_index(drop=True)
+
+def GetGenebody(df, cutTssBy=1000):
+    """
+        Get genebody from a dataframe with strand column
+        NOTE: genes with length shorter than cutTssBy will be ignored
+        
+        PARAMETERS
+        ----------
+        df: pandas dataframe
+            dataframe with bedlike format
+        cutTssBy: int, default 1000
+            cut the genomic interval's TSS by this size
+        
+        OUTPUT
+        ------
+        pandas dataframe
+    """
+    genebodyDF = df.copy()
+    genebodyDF["dist"] = genebodyDF["end"] - genebodyDF["start"]
+    genebodyDF = genebodyDF.query(f"dist > {cutTssBy}",engine="python").reset_index(drop=True)
+    for ic,i in enumerate(np.array(genebodyDF[["chrom","start","end","strand"]])):
+        if i[3] == '-':
+            genebodyDF.loc[ic,"end"] -= cutTssBy
+        elif i[3] == '+':
+            genebodyDF.loc[ic,"start"] += cutTssBy
+    genebodyDF = genebodyDF.drop("dist",axis=1)
+    return genebodyDF.drop_duplicates(subset=["chrom","start","end"]).sort_values(by=["chrom","start","end"]).reset_index(drop=True)
