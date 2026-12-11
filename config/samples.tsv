@@ -1,0 +1,5 @@
+sample	groups	fwd	rev
+WT-R1	WT,all	data/WT.R1.fwd.bw	data/WT.R1.rev.bw
+WT-R2	WT,all	data/WT.R2.fwd.bw	data/WT.R2.rev.bw
+KO-R1	KO,all	data/KO.R1.fwd.bw	data/KO.R1.rev.bw
+KO-R2	KO,all	data/KO.R2.fwd.bw	data/KO.R2.rev.bw

@@ -1,0 +1,54 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+description: Configuration of the Pro-cap TSS pair calling workflow
+type: object
+properties:
+  samples:
+    type: string
+  outdir:
+    type: string
+    default: results
+  peaks:
+    type: object
+    properties:
+      gaussianSD: {type: number, exclusiveMinimum: 0}
+      minHeight: {type: number, minimum: 0}
+      minProminence: {type: number, minimum: 0}
+      chunkSize: {type: integer, minimum: 1000}
+      excludeChroms: {type: string}
+      heightHistBins: {type: integer, minimum: 2}
+    required: [gaussianSD, minHeight, minProminence, chunkSize, excludeChroms, heightHistBins]
+  pairs:
+    type: object
+    properties:
+      maxDistance: {type: integer, minimum: 1}
+      coverageWindow: {type: integer, minimum: 1}
+      minCoverage: {type: number, minimum: 0}
+    required: [maxDistance, coverageWindow, minCoverage]
+  merging:
+    type: object
+    properties:
+      minSamples: {type: integer, minimum: 1}
+      maxGap: {type: integer, minimum: 0}
+    required: [minSamples, maxGap]
+  annotation:
+    type: object
+    properties:
+      genes: {type: string}
+      ensembl:
+        type: object
+        properties:
+          release: {type: integer}
+          species: {type: string}
+      tssWidth: {type: integer, minimum: 1}
+      genebodyOffset: {type: integer, minimum: 0}
+      intergenicMinDistance: {type: integer, minimum: 0}
+    required: [tssWidth, genebodyOffset, intergenicMinDistance]
+  plots:
+    type: object
+    properties:
+      enabled: {type: boolean, default: true}
+      pileupFlank: {type: integer, minimum: 1}
+      pileupBinSize: {type: integer, minimum: 1}
+      pileupVmax: {type: number, exclusiveMinimum: 0}
+    required: [pileupFlank, pileupBinSize, pileupVmax]
+required: [samples, peaks, pairs, merging, annotation, plots]

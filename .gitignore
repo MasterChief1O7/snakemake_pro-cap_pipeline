@@ -18,3 +18,8 @@ report.html
 *.tsv
 !config/*.tsv
 !.test/config/*.tsv
+!.test/data/*.tsv
+
+# Private configs with local paths
+config/local/
+*.csv

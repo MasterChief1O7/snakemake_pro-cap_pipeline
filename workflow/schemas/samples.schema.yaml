@@ -1,0 +1,18 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+description: One row per Pro-cap sample (replicate)
+type: object
+properties:
+  sample:
+    type: string
+    pattern: "^[A-Za-z0-9_.-]+$"
+    description: Unique sample name, used in output file names
+  groups:
+    type: string
+    description: Comma-separated groups the sample belongs to (e.g. "WT,all"); may be empty
+  fwd:
+    type: string
+    description: bigWig of 5' coverage on the forward (+) strand
+  rev:
+    type: string
+    description: bigWig of 5' coverage on the reverse (-) strand (values may be negative)
+required: [sample, fwd, rev]
