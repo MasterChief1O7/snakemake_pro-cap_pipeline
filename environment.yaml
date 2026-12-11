@@ -1,0 +1,21 @@
+# Development environment: Snakemake, the pipeline's dependencies and test tools.
+#   mamba env create -f environment.yaml && conda activate procap
+name: procap
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - python=3.11
+  - snakemake-minimal>=8
+  - numpy=1.26
+  - pandas=3.0
+  - scipy=1.17
+  - matplotlib-base=3.11
+  - bioframe=0.8
+  - pybbi=0.4
+  - pyensembl=2.3
+  - pybigwig=0.3     # only for .test/make_synthetic_data.py
+  - pytest
+  - black
+  - snakefmt
