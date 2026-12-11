@@ -1,7 +1,20 @@
-logs
-.ipynb_checkpoints
-__pycache__
-results
-output
+# Snakemake outputs and state
+results/
+output/
+logs/
 .snakemake/
-*/.snakemake
+.test/results/
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*.ipynb
+.pytest_cache/
+
+# Local scratch and generated files
+*.pdf
+report.html
+*.tsv
+!config/*.tsv
+!.test/config/*.tsv
