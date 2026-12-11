@@ -1,8 +1,8 @@
 import numpy as np
 import pandas as pd
-import AnalysisFunctions as af
+
 import bbi
-import Pro_CapPeaksCall as pcp
+import procap_peaks as pcp
 import bioframe as bf
 import pyensembl as pe
 import matplotlib.pyplot as plt
