@@ -1,0 +1,53 @@
+# Test configuration: synthetic data in .test/data (see .test/make_synthetic_data.py).
+# Run with: snakemake -s workflow/Snakefile --directory .test --cores 4
+
+# Pro-cap divergent TSS pair calling: configuration
+#
+# All paths are relative to the directory snakemake is run from.
+
+# Sample sheet (TSV): sample, groups, fwd, rev. See config/samples.tsv.
+samples: config/samples.tsv
+
+# Everything the workflow writes goes here.
+outdir: results
+
+# 1. Peak calling on each strand
+peaks:
+  gaussianSD: 10          # SD (bp) of the Gaussian used to smooth coverage
+  minHeight: 0.0          # minimum smoothed peak height
+  minProminence: 0.0      # minimum peak prominence
+  chunkSize: 100000       # bases read from the bigWig at a time (speed only)
+  excludeChroms: "_|^chrM$|^chrUn"   # regex of chromosomes to skip
+  heightHistBins: 100     # bins of the log10 height histogram used to find the background cut-off
+
+# 2. Pairing rev and fwd peaks
+pairs:
+  maxDistance: 300        # max distance (bp) from the rev peak to the downstream fwd peak
+  coverageWindow: 50      # half-width (bp) of the window summed around each peak
+  # Minimum summed signal around BOTH peaks of a pair. With RPM-normalised
+  # tracks, 0.5 requires at least ~1 read across the pair.
+  minCoverage: 0.5
+
+# 3. Merging the samples of a group
+merging:
+  minSamples: 2           # pair must be found in >= this many samples (capped at group size); 1 = union
+  maxGap: 0               # pairs closer than this (bp) are treated as the same site
+
+# 4. Gene annotation
+annotation:
+  # TSV with columns chrom, start, end, strand, gene_id, gene_name, biotype.
+  # Leave empty to build it from Ensembl (needs: pyensembl install --release R --species S).
+  genes: data/genes.tsv
+  ensembl:
+    release: 102          # 102 = GRCm38/mm10; 67 = NCBIM37/mm9
+    species: mouse
+  tssWidth: 1500          # width (bp) of the window centred on each TSS
+  genebodyOffset: 1000    # gene body starts this far (bp) downstream of the TSS
+  intergenicMinDistance: 1000   # intergenic = farther than this (bp) from any gene
+
+# 5. Plots
+plots:
+  enabled: true
+  pileupFlank: 1500       # bp either side of the pair centre
+  pileupBinSize: 10
+  pileupVmax: 0.1         # colour scale maximum
