@@ -19,13 +19,25 @@ def genes_from_ensembl(release, species):
     genome = pyensembl.EnsemblRelease(release, species=species)
     genes = pd.DataFrame(
         [
-            (f"chr{g.contig}", g.start, g.end, g.strand, g.gene_id, g.gene_name, g.biotype)
+            (
+                f"chr{g.contig}",
+                g.start,
+                g.end,
+                g.strand,
+                g.gene_id,
+                g.gene_name,
+                g.biotype,
+            )
             for g in genome.genes()
         ],
         columns=GENE_COLUMNS,
     )
     genes["chrom"] = genes["chrom"].replace("chrMT", "chrM")
-    return genes.drop_duplicates().sort_values(["chrom", "start", "end"]).reset_index(drop=True)
+    return (
+        genes.drop_duplicates()
+        .sort_values(["chrom", "start", "end"])
+        .reset_index(drop=True)
+    )
 
 
 def tss_regions(genes, width=1500):
@@ -88,7 +100,9 @@ def classify_pairs(
     """
     pairs = pairs[["chrom", "start", "end"]]
     nearest = bf.closest(
-        pairs, genes[["chrom", "start", "end", "gene_id", "gene_name"]], suffixes=("", "_g")
+        pairs,
+        genes[["chrom", "start", "end", "gene_id", "gene_name"]],
+        suffixes=("", "_g"),
     )
     dist = nearest["distance"].astype(float)
     intergenic = nearest[dist.isna() | (dist > intergenic_min_distance)]

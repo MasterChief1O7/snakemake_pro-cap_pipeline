@@ -32,6 +32,17 @@ def candidate_pairs(fwd, rev, max_distance=300):
     fwd, rev : pandas.DataFrame
         Peaks with columns ``chrom, pos, height, prominence``.
     """
+    cand_cols = [
+        "chrom",
+        "rev_pos",
+        "fwd_pos",
+        "rev_height",
+        "fwd_height",
+        "rev_prominence",
+        "fwd_prominence",
+    ]
+    if fwd.empty or rev.empty:
+        return pd.DataFrame(columns=cand_cols)
     rev_iv = rev.assign(start=rev["pos"], end=rev["pos"] + max_distance + 1)
     fwd_iv = fwd.assign(start=fwd["pos"], end=fwd["pos"] + 1)
     olap = bf.overlap(rev_iv, fwd_iv, how="inner", suffixes=("_rev", "_fwd"))

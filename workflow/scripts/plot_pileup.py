@@ -1,4 +1,5 @@
 """Coverage heatmaps around pair centres, averaged over the samples' bigWigs."""
+
 import bbi
 import numpy as np
 
@@ -24,6 +25,11 @@ cov_rev, cov_fwd = mean_matrix(snakemake.input.rev), mean_matrix(snakemake.input
 log.info("%d pairs plotted", cov_rev.shape[0])
 w = snakemake.wildcards
 fig = plotting.coverage_pileup(
-    cov_rev, cov_fwd, p.flank, p.bin_size, vmax=p.vmax, title=f"{w.name}: {w.category} pairs"
+    cov_rev,
+    cov_fwd,
+    p.flank,
+    p.bin_size,
+    vmax=p.vmax,
+    title=f"{w.name}: {w.category} pairs",
 )
 plotting.save(fig, snakemake.output.png)

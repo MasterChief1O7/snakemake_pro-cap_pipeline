@@ -25,13 +25,13 @@ rule classify_pairs:
             for c in CATEGORIES
             for ext in ("tsv", "bed")
         },
-    params:
-        tss_width=config["annotation"]["tssWidth"],
-        genebody_offset=config["annotation"]["genebodyOffset"],
-        intergenic_min_distance=config["annotation"]["intergenicMinDistance"],
     log:
         f"{OUT}/logs/classify_pairs/{{name}}.log",
     conda:
         "../envs/procap.yaml"
+    params:
+        tss_width=config["annotation"]["tssWidth"],
+        genebody_offset=config["annotation"]["genebodyOffset"],
+        intergenic_min_distance=config["annotation"]["intergenicMinDistance"],
     script:
         "../scripts/classify_pairs.py"

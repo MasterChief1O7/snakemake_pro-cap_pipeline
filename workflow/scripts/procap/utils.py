@@ -25,7 +25,11 @@ def log_to_file(path):
 def read_bed(path):
     """Read a headerless 3-column BED file."""
     return pd.read_csv(
-        path, sep="\t", header=None, names=BED_COLUMNS, usecols=[0, 1, 2],
+        path,
+        sep="\t",
+        header=None,
+        names=BED_COLUMNS,
+        usecols=[0, 1, 2],
         dtype={"chrom": str, "start": np.int64, "end": np.int64},
     )
 
@@ -59,7 +63,10 @@ def window_matrix(bw, pairs, flank, bin_size):
     if pairs.empty:
         return np.empty((0, nbins)), pairs
     mat = bw.stackup(
-        list(pairs["chrom"]), pairs["w_start"].to_numpy(), pairs["w_end"].to_numpy(),
-        bins=nbins, summary="mean",
+        list(pairs["chrom"]),
+        pairs["w_start"].to_numpy(),
+        pairs["w_end"].to_numpy(),
+        bins=nbins,
+        summary="mean",
     )
     return np.abs(np.nan_to_num(mat)), pairs

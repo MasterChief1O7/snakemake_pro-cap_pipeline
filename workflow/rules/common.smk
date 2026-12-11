@@ -2,7 +2,6 @@ import re
 import pandas as pd
 from snakemake.utils import validate
 
-
 validate(config, schema="../schemas/config.schema.yaml")
 
 samples = pd.read_csv(config["samples"], sep="\t", dtype=str, comment="#").set_index(
@@ -59,12 +58,22 @@ def genes_file():
     return f"{OUT}/resources/genes.{ens['species']}.{ens['release']}.tsv"
 
 
+def pileup_bed(wc):
+    if wc.category == "all":
+        return pairs_bed(wc.name)
+    return f"{OUT}/annotation/{wc.name}.{wc.category}.bed"
+
+
 def all_plots():
     if not config.get("plots", {}).get("enabled", True):
         return []
     fig = f"{OUT}/figures"
     return (
-        expand(f"{fig}/{{sample}}/peak_heights.{{strand}}.png", sample=SAMPLES, strand=["fwd", "rev"])
+        expand(
+            f"{fig}/{{sample}}/peak_heights.{{strand}}.png",
+            sample=SAMPLES,
+            strand=["fwd", "rev"],
+        )
         + expand(f"{fig}/{{sample}}/pair_coverage.png", sample=SAMPLES)
         + expand(f"{fig}/{{name}}/pair_lengths.png", name=NAMES)
         + expand(f"{fig}/{{name}}/adjacent_distances.png", name=NAMES)

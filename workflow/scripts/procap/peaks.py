@@ -60,7 +60,8 @@ def peaks_for_chrom(
     chrom : str
     chrom_size : int
     chunk_size : int
-        Number of bases read at a time. Does not change the result.
+        Number of bases read at a time. Does not change peak positions or
+        heights; prominences are measured within the (padded) chunk.
 
     Returns
     -------

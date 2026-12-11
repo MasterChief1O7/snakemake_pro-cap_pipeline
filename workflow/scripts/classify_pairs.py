@@ -1,4 +1,5 @@
 """Split pairs into TSS, gene-body and intergenic sets."""
+
 from procap.genes import classify_pairs
 from procap.utils import log_to_file, read_bed, read_tsv, write_bed, write_tsv
 

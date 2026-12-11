@@ -1,4 +1,5 @@
 """Call raw peaks on one strand of one sample."""
+
 import bbi
 
 from procap.peaks import peaks_for_all_chroms

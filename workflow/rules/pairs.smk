@@ -8,14 +8,14 @@ rule pair_peaks:
     output:
         best=f"{OUT}/pairs/{{sample}}.best_pairs.tsv",
         bed=f"{OUT}/pairs/{{sample}}.bed",
-    params:
-        max_distance=config["pairs"]["maxDistance"],
-        coverage_window=config["pairs"]["coverageWindow"],
-        min_coverage=config["pairs"]["minCoverage"],
     log:
         f"{OUT}/logs/pair_peaks/{{sample}}.log",
     conda:
         "../envs/procap.yaml"
+    params:
+        max_distance=config["pairs"]["maxDistance"],
+        coverage_window=config["pairs"]["coverageWindow"],
+        min_coverage=config["pairs"]["minCoverage"],
     script:
         "../scripts/pair_peaks.py"
 
@@ -27,12 +27,12 @@ rule merge_replicates:
     output:
         bed=f"{OUT}/groups/{{group}}.bed",
         tsv=f"{OUT}/groups/{{group}}.tsv",
-    params:
-        min_samples=config["merging"]["minSamples"],
-        max_gap=config["merging"]["maxGap"],
     log:
         f"{OUT}/logs/merge_replicates/{{group}}.log",
     conda:
         "../envs/procap.yaml"
+    params:
+        min_samples=config["merging"]["minSamples"],
+        max_gap=config["merging"]["maxGap"],
     script:
         "../scripts/merge_replicates.py"

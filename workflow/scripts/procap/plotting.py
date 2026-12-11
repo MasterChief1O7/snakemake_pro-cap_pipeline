@@ -70,15 +70,22 @@ def pair_coverage_qc(pairs, min_coverage, title=""):
         for ax in axes:
             _empty(ax)
         return fig
-    passed = int(((pairs["rev_cov"] >= min_coverage) & (pairs["fwd_cov"] >= min_coverage)).sum())
+    passed = int(
+        ((pairs["rev_cov"] >= min_coverage) & (pairs["fwd_cov"] >= min_coverage)).sum()
+    )
     logthr = np.log10(min_coverage) if min_coverage > 0 else None
-    for ax, col, color in [(axes[0], "rev_cov", "tab:red"), (axes[1], "fwd_cov", "tab:green")]:
+    for ax, col, color in [
+        (axes[0], "rev_cov", "tab:red"),
+        (axes[1], "fwd_cov", "tab:green"),
+    ]:
         ax.hist(_safe_log10(pairs[col]), bins=50, color=color, alpha=0.8)
         if logthr is not None:
             ax.axvline(logthr, c="k", ls="--", label=f"threshold: {min_coverage}")
             ax.legend(loc="best", frameon=False)
         ax.set(xlabel=f"log10({col.split('_')[0]} coverage)", ylabel="Number of pairs")
-    _counts_text(axes[1], f"total: {len(pairs)}\nkept: {passed}\nremoved: {len(pairs) - passed}")
+    _counts_text(
+        axes[1], f"total: {len(pairs)}\nkept: {passed}\nremoved: {len(pairs) - passed}"
+    )
 
     x, y = _safe_log10(pairs["fwd_cov"]), _safe_log10(pairs["rev_cov"])
     ok = np.isfinite(x) & np.isfinite(y)
@@ -100,7 +107,9 @@ def pair_length_hist(pairs, title=""):
         return fig
     lengths = pairs["end"] - pairs["start"]
     ax.hist(lengths, bins=60, color="tab:blue")
-    ax.axvline(lengths.median(), c="k", ls="--", label=f"median: {lengths.median():.0f} bp")
+    ax.axvline(
+        lengths.median(), c="k", ls="--", label=f"median: {lengths.median():.0f} bp"
+    )
     ax.set(xlabel="Pair length (bp)", ylabel="Number of pairs", title=title)
     ax.legend(loc="upper right", frameon=False)
     _counts_text(ax, f"n = {len(pairs)}", loc="upper left")
@@ -164,12 +173,15 @@ def coverage_pileup(cov_rev, cov_fwd, flank, bin_size, vmax=0.1, title=""):
     ]
     for ax, (data, cmap, name) in zip(axes, panels):
         im = ax.imshow(data, cmap=cmap, **kw)
-        cb = fig.colorbar(im, ax=ax, orientation="horizontal", pad=0.01, ticks=[0, vmax])
+        cb = fig.colorbar(
+            im, ax=ax, orientation="horizontal", pad=0.01, ticks=[0, vmax]
+        )
         cb.set_ticklabels(["0", f"≥{vmax}"])
         ax.axvline(nbins / 2 - 0.5, c="k", ls="--", alpha=0.3)
         ax.set_title(name)
     axes[0].set_xticks(
-        [-0.5, nbins / 2 - 0.5, nbins - 0.5], [f"-{flank / 1000:g}", "0", f"+{flank / 1000:g}"]
+        [-0.5, nbins / 2 - 0.5, nbins - 0.5],
+        [f"-{flank / 1000:g}", "0", f"+{flank / 1000:g}"],
     )
     axes[0].set_ylabel(f"pairs, sorted by length (n = {cov_rev.shape[0]})")
     fig.supxlabel("Distance from pair centre (kb)")

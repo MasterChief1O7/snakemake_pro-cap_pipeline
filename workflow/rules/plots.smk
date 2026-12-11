@@ -7,12 +7,12 @@ rule plot_peak_heights:
         peaks=rules.call_peaks.output.peaks,
     output:
         png=f"{FIG}/{{sample}}/peak_heights.{{strand}}.png",
-    params:
-        bins=config["peaks"]["heightHistBins"],
     log:
         f"{PLOT_LOG}/{{sample}}.peak_heights.{{strand}}.log",
     conda:
         "../envs/procap.yaml"
+    params:
+        bins=config["peaks"]["heightHistBins"],
     script:
         "../scripts/plot_peak_heights.py"
 
@@ -22,12 +22,12 @@ rule plot_pair_coverage:
         best=rules.pair_peaks.output.best,
     output:
         png=f"{FIG}/{{sample}}/pair_coverage.png",
-    params:
-        min_coverage=config["pairs"]["minCoverage"],
     log:
         f"{PLOT_LOG}/{{sample}}.pair_coverage.log",
     conda:
         "../envs/procap.yaml"
+    params:
+        min_coverage=config["pairs"]["minCoverage"],
     script:
         "../scripts/plot_pair_coverage.py"
 
@@ -58,12 +58,6 @@ rule plot_adjacent_distances:
         "../scripts/plot_adjacent_distances.py"
 
 
-def pileup_bed(wc):
-    if wc.category == "all":
-        return pairs_bed(wc.name)
-    return f"{OUT}/annotation/{wc.name}.{wc.category}.bed"
-
-
 rule plot_pileup:
     """Strand-specific coverage around pair centres (averaged over a group's samples)."""
     input:
@@ -72,13 +66,13 @@ rule plot_pileup:
         rev=lambda wc: [bigwig(s, "rev") for s in members(wc.name)],
     output:
         png=f"{FIG}/{{name}}/pileup.{{category}}.png",
-    params:
-        flank=config["plots"]["pileupFlank"],
-        bin_size=config["plots"]["pileupBinSize"],
-        vmax=config["plots"]["pileupVmax"],
     log:
         f"{PLOT_LOG}/{{name}}.pileup.{{category}}.log",
     conda:
         "../envs/procap.yaml"
+    params:
+        flank=config["plots"]["pileupFlank"],
+        bin_size=config["plots"]["pileupBinSize"],
+        vmax=config["plots"]["pileupVmax"],
     script:
         "../scripts/plot_pileup.py"

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: environment.yaml
+          cache-environment: true
+
+      - name: Format check
+        run: |
+          black --check workflow/scripts tests .test
+          snakefmt --check workflow
+
+      - name: Lint
+        run: snakemake -s workflow/Snakefile --directory .test --lint
+
+      - name: Unit tests
+        run: pytest -q tests --ignore=tests/test_end_to_end.py
+
+      - name: Run workflow on synthetic data
+        run: snakemake -s workflow/Snakefile --directory .test --cores 2
+
+      - name: Check results against planted truth
+        run: pytest -q tests/test_end_to_end.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            .test/results/figures
+            .test/results/logs
